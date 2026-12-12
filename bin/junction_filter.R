@@ -29,7 +29,7 @@ withAutoprint(
 
     setDTthreads(1)
     out.file.somatic.sv            = paste(opt$outfile_path, 'somatic.filtered.sv.rds', sep = '/')
-    out.file.somatic.sv.gnomAD     = paste(opt$outfile_path, 'somatic.filtered.gnomAD.sv.rds', sep = '/')
+    out.file.somatic.sv.gnomAD     = paste(opt$outfile_path, 'somatic.filtered.gnoMAD.sv.rds', sep = '/')  ## spelling must match the module output declaration
 
     if (file.exists(opt$pon)) {
         ## PON filtering
@@ -38,6 +38,10 @@ withAutoprint(
         this_path = opt$sv
         message("Reading in the filtered SV file from:", this_path)
         this_filt = gGnome:::read.juncs(this_path, verbose=TRUE)
+        ## the VCF header seqlengths (true hg38) differ from those stored in the PON/gnomAD objects, which makes
+        ## fra.overlaps fail with "incompatible seqlengths"; drop seqlengths (keep seqnames) on all three objects
+        GenomeInfoDb::seqlengths(this_filt) = NA
+        GenomeInfoDb::seqlengths(pon_object) = NA
         message("Checking overlaps between the provided SV vcf and Junction PON...")
         within_pon = suppressWarnings(suppressMessages(gGnome::fra.overlaps(this_filt, pon_object, pad = opt$padding, return.as.data.table = TRUE)))
         filter_these = unique(within_pon[["ra1.ix"]])
@@ -52,6 +56,8 @@ withAutoprint(
         rm(pon_object, filter_these, this_filt)
         ## gnomAD filtering
         gnomAD_object = readRDS(opt$gnomAD)
+        GenomeInfoDb::seqlengths(gnomAD_object) = NA
+        GenomeInfoDb::seqlengths(return_this_filtered_somatic) = NA
         message("Loaded the gnomAD object, filtering the provided VCF...")
         within_gnomAD = suppressWarnings(suppressMessages(gGnome::fra.overlaps(return_this_filtered_somatic, gnomAD_object, pad = opt$padding, return.as.data.table = TRUE)))
         filter_these_gnomAD = unique(within_gnomAD[["ra1.ix"]])
